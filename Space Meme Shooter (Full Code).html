@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Space Meme Shooter - ศึกอวกาศปะทะบอสสุดตึง (Ultimate V4)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Tone.js for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #03030c;
+            color: #ffffff;
+            touch-action: none;
+            user-select: none;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, #140f2d 0%, #03030c 100%);
+        }
+        .glow-text {
+            text-shadow: 0 0 12px rgba(255, 50, 100, 0.9), 0 0 28px rgba(255, 50, 100, 0.6);
+        }
+        .neon-btn {
+            background: linear-gradient(135deg, #ff2a6d 0%, #ff6b6b 100%);
+            box-shadow: 0 0 18px rgba(255, 42, 109, 0.7);
+            transition: all 0.2s ease;
+        }
+        .neon-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 42, 109, 1);
+        }
+        .neon-btn:active {
+            transform: scale(0.95);
+        }
+        .glass-panel {
+            background: rgba(12, 12, 32, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+        ::-webkit-scrollbar-thumb { background: rgba(255,42,109,0.5); border-radius: 3px; }
+    </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden">
+
+    <!-- Canvas Area -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD (In-Game) -->
+    <div id="hud" class="hidden absolute top-0 left-0 w-full p-3 sm:p-4 pointer-events-none flex flex-col gap-2 z-10">
+        <div class="flex justify-between items-center w-full">
+            <!-- Player Info -->
+            <div class="flex items-center gap-3 glass-panel px-3 py-1.5 rounded-xl">
+                <div class="text-sm sm:text-base font-bold text-pink-400">HP:</div>
+                <div class="w-24 sm:w-36 h-3.5 bg-gray-900 rounded-full overflow-hidden border border-pink-500/50">
+                    <div id="playerHpBar" class="h-full bg-gradient-to-r from-red-500 via-pink-500 to-rose-400 transition-all duration-150" style="width: 100%;"></div>
+                </div>
+                <div class="text-xs sm:text-sm font-bold text-amber-300 ml-1">V4:</div>
+                <div class="w-20 sm:w-28 h-3.5 bg-gray-900 rounded-full overflow-hidden border border-amber-400/60">
+                    <div id="v4Bar" class="h-full bg-gradient-to-r from-yellow-400 via-amber-300 to-cyan-300 transition-all duration-150" style="width: 0%;"></div>
+                </div>
+            </div>
+            <!-- Score & Wave -->
+            <div class="glass-panel px-4 py-1.5 rounded-xl flex items-center gap-4">
+                <div class="text-sm sm:text-base font-bold text-cyan-300">ด่าน: <span id="waveText">1</span></div>
+                <div class="text-sm sm:text-base font-bold text-yellow-300">คะแนน: <span id="scoreText">0</span></div>
+            </div>
+        </div>
+
+        <!-- Boss HP Bar -->
+        <div id="bossHud" class="hidden w-full max-w-xl mx-auto mt-1 glass-panel px-4 py-2 rounded-xl border-red-500/60">
+            <div class="flex justify-between items-center mb-1">
+                <span id="bossNameText" class="text-sm sm:text-base font-extrabold text-red-400 tracking-wide">BOSS</span>
+                <span id="bossHpText" class="text-xs sm:text-sm font-bold text-white">100%</span>
+            </div>
+            <div class="w-full h-4 bg-gray-900 rounded-full overflow-hidden border border-red-500/70">
+                <div id="bossHpBar" class="h-full bg-gradient-to-r from-purple-600 via-red-500 to-orange-400 transition-all duration-100" style="width: 100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Warning Banner -->
+    <div id="warningBanner" class="hidden absolute top-1/3 left-0 w-full py-3 bg-red-600/85 border-y-2 border-red-300 text-center pointer-events-none z-20 animate-pulse">
+        <div id="warningText" class="text-2xl sm:text-4xl font-extrabold text-white tracking-widest drop-shadow-lg">WARNING: BOSS APPROACHING!</div>
+    </div>
+
+    <!-- Main Menu / Start Screen -->
+    <div id="startScreen" class="absolute inset-0 flex items-center justify-center p-4 z-30 bg-black/65 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-lg rounded-2xl p-6 text-center flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+            <div>
+                <h1 class="text-3xl sm:text-4xl font-extrabold text-white glow-text mb-1">🚀 SPACE MEME WAR</h1>
+                <p class="text-sm text-cyan-200">ศึกอวกาศ Ultimate V4 • เพื่อนปากแดง + อุกกาบาตอีโมจิตลก + บอส 3 เฟส!</p>
+            </div>
+
+            <!-- Boss Sequence Info -->
+            <div class="bg-black/45 rounded-xl p-3 text-left text-xs sm:text-sm space-y-1.5 border border-white/10">
+                <div class="font-bold text-cyan-300 mb-1">ลำดับการต่อสู้:</div>
+                <div>👤 <span class="text-pink-400 font-bold">ผู้เล่น:</span> ชายปากแดงเสื้อโครงกระดูก</div>
+                <div>🐉 <span class="text-orange-400 font-bold">ตัวช่วย:</span> เพื่อนปากแดงเสื้อลายมังกร (บินช่วยยิง!)</div>
+                <div>😂 <span class="text-yellow-300 font-bold">อุกกาบาตตลก:</span> เก็บครบปลดล็อก <span class="text-cyan-300 font-bold">เผ่า V4!</span> (ปีกแสง+เลเซอร์+เกราะ)</div>
+                <div>⚡ <span class="text-yellow-300 font-bold">บอสที่ 2:</span> ชายแสงที่หน้าอก (บินโฉบ + พุ่งชน!)</div>
+                <div>🔥 <span class="text-red-400 font-bold">บอสใหญ่ (3 เฟส!):</span> โรบล็อคแขนแดง → รังนก → ออร่าฟ้า!</div>
+            </div>
+
+            <div class="text-xs text-gray-300">
+                วิธีเล่น: ลากเมาส์/นิ้ว หรือกดลูกศร/WASD • <span class="text-red-400 font-bold">ระวังเส้นสีแดงเตือนก่อนบอสพุ่งชน!</span>
+            </div>
+
+            <button id="startBtn" class="neon-btn w-full py-3 rounded-xl font-extrabold text-xl text-white tracking-wider">
+                เริ่มเกมเลย!
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over / Victory Screen -->
+    <div id="endScreen" class="hidden absolute inset-0 flex items-center justify-center p-4 z-30 bg-black/75 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-md rounded-2xl p-6 text-center flex flex-col gap-4">
+            <h2 id="endTitle" class="text-3xl font-extrabold text-red-500">GAME OVER</h2>
+            <p id="endMessage" class="text-gray-200 text-base">คุณพ่ายแพ้ต่อพลังอันยิ่งใหญ่...</p>
+            <div class="bg-black/45 rounded-xl p-4 border border-white/10">
+                <div class="text-sm text-gray-400">คะแนนรวม</div>
+                <div id="finalScoreText" class="text-4xl font-extrabold text-yellow-400">0</div>
+            </div>
+            <button id="restartBtn" class="neon-btn w-full py-3 rounded-xl font-bold text-lg text-white">
+                เล่นใหม่อีกครั้ง
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Setup Canvas & Context ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // --- UI Elements ---
+        const hud = document.getElementById('hud');
+        const playerHpBar = document.getElementById('playerHpBar');
+        const v4Bar = document.getElementById('v4Bar');
+        const waveText = document.getElementById('waveText');
+        const scoreText = document.getElementById('scoreText');
+        const bossHud = document.getElementById('bossHud');
+        const bossNameText = document.getElementById('bossNameText');
+        const bossHpText = document.getElementById('bossHpText');
+        const bossHpBar = document.getElementById('bossHpBar');
+        const warningBanner = document.getElementById('warningBanner');
+        const warningText = document.getElementById('warningText');
+        const startScreen = document.getElementById('startScreen');
+        const endScreen = document.getElementById('endScreen');
+        const endTitle = document.getElementById('endTitle');
+        const endMessage = document.getElementById('endMessage');
+        const finalScoreText = document.getElementById('finalScoreText');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // --- Game State Variables ---
+        let gameRunning = false;
+        let animationId = null;
+        let score = 0;
+        let wave = 1;
+        let minionsDefeated = 0;
+        let frameCount = 0;
+        let shakeIntensity = 0;
+
+        let player = null;
+        let ally = null;
+        let boss = null;
+        let bullets = [];
+        let enemyBullets = [];
+        let enemies = [];
+        let jokeMeteors = [];
+        let particles = [];
+        let shockwaves = [];
+        let afterimages = [];
+
+        const keys = {};
+        let pointerActive = false;
+        let pointerX = 0;
+        let pointerY = 0;
+
+        // Parallax Stars
+        const stars = Array.from({ length: 80 }, () => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            size: Math.random() * 2 + 0.5,
+            speed: Math.random() * 2 + 0.6,
+            alpha: Math.random() * 0.7 + 0.3,
+            color: Math.random() > 0.2 ? '#ffffff' : '#67e8f9'
+        }));
+
+        // --- Sound System (Tone.js) ---
+        let soundEnabled = false;
+        let shootSynth, hitSynth, boomSynth, dashSynth;
+
+        function initSound() {
+            try {
+                Tone.start();
+                shootSynth = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.005, decay: 0.04, sustain: 0, release: 0.04 }
+                }).toDestination();
+                shootSynth.volume.value = -18;
+
+                hitSynth = new Tone.MembraneSynth().toDestination();
+                hitSynth.volume.value = -18;
+
+                boomSynth = new Tone.NoiseSynth({
+                    noise: { type: 'brown' },
+                    envelope: { attack: 0.01, decay: 0.28, sustain: 0 }
+                }).toDestination();
+                boomSynth.volume.value = -10;
+
+                dashSynth = new Tone.Synth({
+                    oscillator: { type: 'sawtooth' },
+                    envelope: { attack: 0.02, decay: 0.2, sustain: 0, release: 0.1 }
+                }).toDestination();
+                dashSynth.volume.value = -14;
+
+                soundEnabled = true;
+            } catch (e) {
+                console.warn('Audio init failed:', e);
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (type === 'shoot') shootSynth.triggerAttackRelease('C6', '32n');
+                if (type === 'hit') hitSynth.triggerAttackRelease('C2', '32n');
+                if (type === 'boom') boomSynth.triggerAttackRelease('8n');
+                if (type === 'dash') dashSynth.triggerAttackRelease('G3', '16n');
+            } catch (e) {}
+        }
+
+        // --- 2D Vector Character Renderer (วาดตัวละคร 2D จากภาพอ้างอิง!) ---
+        function drawCharacter2D(ctx, key, r) {
+            ctx.save();
+            const s = r / 50; // Scale factor based on base size 50
+            ctx.scale(s, s);
+
+            if (key === 'player') {
+                // ผู้เล่น: ชายปากแดง เสื้อโครงกระดูก สร้อยทอง
+                ctx.fillStyle = '#d4e2f1';
+                ctx.fillRect(-50, -50, 100, 100);
+                // Shoulders & Skeleton shirt
+                ctx.fillStyle = '#111115';
+                ctx.beginPath(); ctx.ellipse(0, 48, 48, 30, 0, Math.PI, 0); ctx.fill();
+                // Skeleton ribs
+                ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 3.5;
+                ctx.beginPath(); ctx.moveTo(-22, 26); ctx.quadraticCurveTo(0, 38, 22, 26); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(-26, 36); ctx.quadraticCurveTo(0, 48, 26, 36); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, 26); ctx.lineTo(0, 50); ctx.stroke();
+                // Gold chain
+                ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(0, 16, 16, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+                // Head
+                ctx.fillStyle = '#f5e1d8';
+                ctx.beginPath(); ctx.ellipse(0, -4, 24, 28, 0, 0, Math.PI * 2); ctx.fill();
+                // Hair (slick side part)
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath();
+                ctx.arc(0, -14, 25, Math.PI, 0);
+                ctx.quadraticCurveTo(22, -28, 0, -24);
+                ctx.quadraticCurveTo(-24, -22, -24, -4);
+                ctx.fill();
+                // Eyes & Brows
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(-14, -12, 9, 2.5); ctx.fillRect(5, -12, 9, 2.5);
+                ctx.beginPath(); ctx.arc(-9, -6, 2.8, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(9, -6, 2.8, 0, Math.PI * 2); ctx.fill();
+                // Iconic RED LIPS
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath(); ctx.ellipse(0, 10, 9, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(-8, 10); ctx.lineTo(8, 10); ctx.stroke();
+
+            } else if (key === 'ally') {
+                // เพื่อนปากแดง: เสื้อลายมังกรสีแดง-ทอง สร้อยทอง
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(-50, -50, 100, 100);
+                // Black Dragon Shirt
+                ctx.fillStyle = '#0f0f11';
+                ctx.beginPath(); ctx.ellipse(0, 48, 48, 30, 0, Math.PI, 0); ctx.fill();
+                // Dragon pattern (Red & Gold)
+                ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(-25, 45); ctx.quadraticCurveTo(-10, 28, 15, 38); ctx.stroke();
+                ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, 16, 15, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+                // Head
+                ctx.fillStyle = '#e8cbb8';
+                ctx.beginPath(); ctx.ellipse(0, -4, 23, 27, 0, 0, Math.PI * 2); ctx.fill();
+                // Hair
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath(); ctx.arc(0, -14, 24, Math.PI, 0); ctx.fill();
+                // Eyes
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath(); ctx.arc(-9, -6, 2.5, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(9, -6, 2.5, 0, Math.PI * 2); ctx.fill();
+                // Red Lips
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath(); ctx.ellipse(0, 9, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
+
+            } else if (key === 'bossMid') {
+                // บอสที่ 2: ภาพขาวดำ แมสก์ดำ ตาซ้ายแสงแดง หน้าอกแสงขาวจ้า!
+                ctx.fillStyle = '#3f3f46';
+                ctx.fillRect(-50, -50, 100, 100);
+                // Body (Greyscale)
+                ctx.fillStyle = '#52525b';
+                ctx.beginPath(); ctx.ellipse(0, 48, 42, 32, 0, Math.PI, 0); ctx.fill();
+                // Head
+                ctx.fillStyle = '#a1a1aa';
+                ctx.beginPath(); ctx.ellipse(0, -10, 20, 22, 0, 0, Math.PI * 2); ctx.fill();
+                // Hair
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath(); ctx.arc(0, -18, 21, Math.PI, 0); ctx.fill();
+                // Black Mask
+                ctx.fillStyle = '#09090b';
+                ctx.beginPath(); ctx.roundRect(-16, -8, 32, 18, 6); ctx.fill();
+                // Red glowing laser eye!
+                ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 12;
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath(); ctx.arc(-8, -12, 3.5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillRect(-35, -13, 55, 2);
+                ctx.shadowBlur = 0;
+                // Intense Chest Light!
+                const grad = ctx.createRadialGradient(0, 26, 2, 0, 26, 28);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+                grad.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath(); ctx.arc(0, 26, 28, 0, Math.PI * 2); ctx.fill();
+
+            } else if (key === 'bossFinal') {
+                // บอสใหญ่ เฟส 1: ผมโรบล็อคเบคอน ดาบหลัง แขนปีศาจสีแดง-ดำ!
+                ctx.fillStyle = '#2a0808';
+                ctx.fillRect(-50, -50, 100, 100);
+                // Sword behind back
+                ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 6;
+                ctx.beginPath(); ctx.moveTo(-25, -42); ctx.lineTo(15, 10); ctx.stroke();
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(-32, -45, 14, 6);
+                // Black jacket & blue shirt
+                ctx.fillStyle = '#111827';
+                ctx.beginPath(); ctx.ellipse(0, 46, 48, 30, 0, Math.PI, 0); ctx.fill();
+                ctx.fillStyle = '#0ea5e9';
+                ctx.fillRect(-10, 20, 20, 30);
+                // Head
+                ctx.fillStyle = '#d4a383';
+                ctx.beginPath(); ctx.ellipse(0, -2, 22, 25, 0, 0, Math.PI * 2); ctx.fill();
+                // Roblox Bacon Hair!
+                ctx.fillStyle = '#9a3412';
+                ctx.strokeStyle = '#431407'; ctx.lineWidth = 2;
+                for (let i = -3; i <= 3; i++) {
+                    ctx.beginPath();
+                    ctx.roundRect(i * 7 - 5, -34 + Math.abs(i) * 2, 10, 26, 4);
+                    ctx.fill(); ctx.stroke();
+                }
+                // Demon Red-Black Arm foreground
+                ctx.fillStyle = '#7f1d1d';
+                ctx.beginPath(); ctx.ellipse(24, 34, 24, 12, -0.3, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.moveTo(4, 38); ctx.quadraticCurveTo(24, 24, 44, 30); ctx.stroke();
+
+            } else if (key === 'bossFinal2') {
+                // บอสใหญ่ เฟส 2: รังนกบนหัว! เสื้อนักเรียนขาว
+                ctx.fillStyle = '#451a03';
+                ctx.fillRect(-50, -50, 100, 100);
+                // White student shirt
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath(); ctx.ellipse(0, 48, 46, 30, 0, Math.PI, 0); ctx.fill();
+                // Head
+                ctx.fillStyle = '#d9b398';
+                ctx.beginPath(); ctx.ellipse(0, 2, 22, 24, 0, 0, Math.PI * 2); ctx.fill();
+                // Wild messy black hair
+                ctx.fillStyle = '#09090b';
+                ctx.beginPath(); ctx.arc(0, -10, 25, Math.PI, 0); ctx.fill();
+                // Bird Nest on top of head!
+                ctx.fillStyle = '#92400e';
+                ctx.beginPath(); ctx.ellipse(0, -28, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 1.5;
+                for (let i = -18; i <= 18; i += 6) {
+                    ctx.beginPath(); ctx.moveTo(i, -22); ctx.lineTo(i + 8, -35); ctx.stroke();
+                }
+                // Crazy smile
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(0, 10, 10, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+
+            } else if (key === 'bossFinal3') {
+                // บอสใหญ่ เฟส 3: เสื้อฮู้ดแดง + ออร่าฟ้า!
+                ctx.fillStyle = '#082f49';
+                ctx.fillRect(-50, -50, 100, 100);
+                // Blue Aura glow
+                const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 50);
+                grad.addColorStop(0, 'rgba(34, 211, 238, 0.65)');
+                grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(-50, -50, 100, 100);
+                // Maroon Hoodie
+                ctx.fillStyle = '#881337';
+                ctx.beginPath(); ctx.ellipse(0, 48, 46, 30, 0, Math.PI, 0); ctx.fill();
+                // Head
+                ctx.fillStyle = '#cbd5e1';
+                ctx.beginPath(); ctx.ellipse(0, -2, 22, 25, 0, 0, Math.PI * 2); ctx.fill();
+                // Hair
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath(); ctx.arc(0, -12, 24, Math.PI, 0); ctx.fill();
+                // Glowing cyan eyes
+                ctx.fillStyle = '#22d3ee';
+                ctx.beginPath(); ctx.arc(-8, -2, 3.5, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(8, -2, 3.5, 0, Math.PI * 2); ctx.fill();
+
+            } else if (key === 'enemy1') {
+                // ลูกน้อง 1: ถั่วเขียวเต็มปากเต็มตา!
+                ctx.fillStyle = '#365314'; ctx.fillRect(-50, -50, 100, 100);
+                ctx.fillStyle = '#d4a383';
+                ctx.beginPath(); ctx.ellipse(0, 0, 32, 38, 0, 0, Math.PI * 2); ctx.fill();
+                // Glasses frame
+                ctx.strokeStyle = '#374151'; ctx.lineWidth = 4;
+                ctx.strokeRect(-26, -24, 22, 16); ctx.strokeRect(4, -24, 22, 16);
+                // Peas in eyes and mouth!
+                ctx.fillStyle = '#a3e635';
+                for (let x = -20; x <= -8; x += 6) {
+                    ctx.beginPath(); ctx.arc(x, -16, 4, 0, Math.PI * 2); ctx.fill();
+                }
+                for (let x = 10; x <= 22; x += 6) {
+                    ctx.beginPath(); ctx.arc(x, -16, 4, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.fillStyle = '#881337';
+                ctx.beginPath(); ctx.ellipse(0, 16, 18, 16, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#a3e635';
+                for (let y = 8; y <= 24; y += 7) {
+                    for (let x = -10; x <= 10; x += 7) {
+                        ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+
+            } else if (key === 'enemy2') {
+                // ลูกน้อง 2: อมลูกองุ่นเขียวเต็มปาก!
+                ctx.fillStyle = '#3b0764'; ctx.fillRect(-50, -50, 100, 100);
+                ctx.fillStyle = '#92400e';
+                ctx.beginPath(); ctx.ellipse(0, 0, 34, 38, 0, 0, Math.PI * 2); ctx.fill();
+                // Big shocked eyes
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath(); ctx.arc(-13, -12, 8, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(13, -12, 8, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#000000';
+                ctx.beginPath(); ctx.arc(-13, -12, 3, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(13, -12, 3, 0, Math.PI * 2); ctx.fill();
+                // Mouth full of green grapes
+                ctx.fillStyle = '#450a0a';
+                ctx.beginPath(); ctx.ellipse(0, 18, 22, 14, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#bef264';
+                ctx.beginPath(); ctx.arc(-10, 18, 7, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(0, 20, 7, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(10, 18, 7, 0, Math.PI * 2); ctx.fill();
+
+            } else if (key === 'enemy3') {
+                // ลูกน้อง 3: ตาเรืองแสงใส่หูฟัง!
+                ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-50, -50, 100, 100);
+                ctx.fillStyle = '#a16207';
+                ctx.beginPath(); ctx.ellipse(0, 2, 24, 30, 0, 0, Math.PI * 2); ctx.fill();
+                // Headphones
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(-30, -14, 8, 24); ctx.fillRect(22, -14, 8, 24);
+                // Glowing White Eyes!
+                ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 12;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath(); ctx.arc(-10, -4, 6, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(10, -4, 6, 0, Math.PI * 2); ctx.fill();
+                ctx.shadowBlur = 0;
+
+            } else {
+                // ลูกน้อง 4: รากบัวเขียว!
+                ctx.fillStyle = '#ecfccb'; ctx.fillRect(-50, -50, 100, 100);
+                ctx.fillStyle = '#f5e1d8';
+                ctx.beginPath(); ctx.ellipse(0, -10, 22, 26, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath(); ctx.arc(0, -20, 23, Math.PI, 0); ctx.fill();
+                // Lotus root slices!
+                ctx.fillStyle = '#a3e635';
+                ctx.beginPath(); ctx.arc(0, 28, 20, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#ecfccb';
+                for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+                    ctx.beginPath(); ctx.arc(Math.cos(a) * 10, 28 + Math.sin(a) * 10, 3.5, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+
+        function addScreenShake(amount) {
+            shakeIntensity = Math.max(shakeIntensity, amount);
+        }
+
+        function createShockwave(x, y, color, maxRadius = 80, lineWidth = 4) {
+            shockwaves.push({ x, y, r: 10, maxRadius, color, alpha: 1, lineWidth });
+        }
+
+        function createExplosion(x, y, color, count = 18, speedMult = 1) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (Math.random() * 6 + 2) * speedMult;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    r: Math.random() * 4.5 + 1.5,
+                    color,
+                    life: 1,
+                    decay: Math.random() * 0.025 + 0.02
+                });
+            }
+        }
+
+        // --- Player Class ---
+        class Player {
+            constructor() {
+                this.radius = 28;
+                this.x = canvas.width / 2;
+                this.y = canvas.height - 110;
+                this.speed = 7.5;
+                this.maxHp = 100;
+                this.hp = 100;
+                this.shootCooldown = 0;
+                this.invulnTimer = 0;
+                // V4 Blox Fruit Awakening Stats
+                this.comedyPower = 0; // 0 to 100
+                this.v4Active = false;
+                this.v4Timer = 0;
+                this.shieldTimer = 0;
+            }
+            activateV4() {
+                this.v4Active = true;
+                this.v4Timer = 420; // ~7 seconds of V4 God Mode
+                this.shieldTimer = 420;
+                this.comedyPower = 0;
+                updateV4Bar();
+                showWarning('⚡ AWAKENING! เผ่า V4 ตื่นขึ้นแล้ว! ⚡');
+                addScreenShake(18);
+                createShockwave(this.x, this.y, '#ffeb3b', 220, 8);
+                createExplosion(this.x, this.y, '#00e5ff', 45, 1.6);
+                playSound('boom');
+            }
+            update() {
+                if (this.invulnTimer > 0) this.invulnTimer--;
+                if (this.shieldTimer > 0) this.shieldTimer--;
+                if (this.v4Active) {
+                    this.v4Timer--;
+                    if (this.v4Timer <= 0) {
+                        this.v4Active = false;
+                    }
+                }
+
+                if (keys['ArrowLeft'] || keys['KeyA']) this.x -= this.speed;
+                if (keys['ArrowRight'] || keys['KeyD']) this.x += this.speed;
+                if (keys['ArrowUp'] || keys['KeyW']) this.y -= this.speed;
+                if (keys['ArrowDown'] || keys['KeyS']) this.y += this.speed;
+
+                if (pointerActive) {
+                    this.x += (pointerX - this.x) * 0.22;
+                    this.y += (pointerY - 35 - this.y) * 0.22;
+                }
+
+                this.x = Math.max(this.radius, Math.min(canvas.width - this.radius, this.x));
+                this.y = Math.max(this.radius, Math.min(canvas.height - this.radius, this.y));
+
+                // Thruster spark particles
+                if (frameCount % 2 === 0) {
+                    particles.push({
+                        x: this.x + (Math.random() - 0.5) * 14,
+                        y: this.y + this.radius - 4,
+                        vx: (Math.random() - 0.5) * 1.5,
+                        vy: Math.random() * 4 + 3,
+                        r: Math.random() * 3 + 1.5,
+                        color: Math.random() > 0.5 ? '#ff2a6d' : '#ffeb3b',
+                        life: 0.7,
+                        decay: 0.06
+                    });
+                }
+
+                // Auto Shoot
+                this.shootCooldown--;
+                if (this.shootCooldown <= 0) {
+                    if (this.v4Active) {
+                        // V4 Giant Laser Beams + Golden Spread
+                        bullets.push({ x: this.x, y: this.y - this.radius - 10, vx: 0, vy: -22, r: 10, color: '#ffeb3b', dmg: 38, isLaser: true });
+                        bullets.push({ x: this.x - 22, y: this.y - this.radius, vx: -2.2, vy: -18, r: 6, color: '#00e5ff', dmg: 20 });
+                        bullets.push({ x: this.x + 22, y: this.y - this.radius, vx: 2.2, vy: -18, r: 6, color: '#00e5ff', dmg: 20 });
+                        playSound('shoot');
+                        this.shootCooldown = 5;
+                    } else {
+                        bullets.push({ x: this.x - 12, y: this.y - this.radius, vx: 0, vy: -14, r: 5, color: '#ff2a6d', dmg: 16 });
+                        bullets.push({ x: this.x + 12, y: this.y - this.radius, vx: 0, vy: -14, r: 5, color: '#ff2a6d', dmg: 16 });
+                        playSound('shoot');
+                        this.shootCooldown = 9;
+                    }
+                }
+            }
+            takeDamage(amount) {
+                if (this.invulnTimer > 0 || this.shieldTimer > 0) return;
+                this.hp -= amount;
+                this.invulnTimer = 30;
+                updatePlayerHp();
+                addScreenShake(10);
+                createShockwave(this.x, this.y, '#ff2a6d', 60, 3);
+                if (this.hp <= 0) endGame(false);
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                if (this.invulnTimer > 0 && Math.floor(frameCount / 3) % 2 === 0) {
+                    ctx.globalAlpha = 0.4;
+                }
+
+                // V4 Blox Fruit Awakening Wings & Aura!
+                if (this.v4Active) {
+                    ctx.save();
+                    ctx.shadowColor = '#ffeb3b';
+                    ctx.shadowBlur = 25;
+                    ctx.fillStyle = 'rgba(255, 235, 59, 0.85)';
+                    const wingFlap = Math.sin(frameCount * 0.28) * 14;
+                    // Left Angel/Dragon Wing
+                    ctx.beginPath();
+                    ctx.moveTo(-18, -5);
+                    ctx.quadraticCurveTo(-75, -55 + wingFlap, -90, 5 + wingFlap);
+                    ctx.quadraticCurveTo(-55, 15, -20, 15);
+                    ctx.closePath();
+                    ctx.fill();
+                    // Right Angel/Dragon Wing
+                    ctx.beginPath();
+                    ctx.moveTo(18, -5);
+                    ctx.quadraticCurveTo(75, -55 + wingFlap, 90, 5 + wingFlap);
+                    ctx.quadraticCurveTo(55, 15, 20, 15);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Protective Shield Bubble
+                if (this.shieldTimer > 0) {
+                    ctx.save();
+                    ctx.strokeStyle = this.v4Active ? '#00e5ff' : '#38bdf8';
+                    ctx.fillStyle = this.v4Active ? 'rgba(0, 229, 255, 0.16)' : 'rgba(56, 189, 248, 0.15)';
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius + 14 + Math.sin(frameCount * 0.2) * 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Player 2D Avatar
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.clip();
+                drawCharacter2D(ctx, 'player', this.radius);
+                ctx.restore();
+
+                // Border Ring
+                ctx.save();
+                ctx.shadowColor = this.v4Active ? '#ffeb3b' : '#ff2a6d';
+                ctx.shadowBlur = 15;
+                ctx.strokeStyle = this.v4Active ? '#ffeb3b' : '#ff2a6d';
+                ctx.lineWidth = this.v4Active ? 4.5 : 3;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        // --- Ally Wingman Class (เพื่อนปากแดงเสื้อลายมังกร) ---
+        class Ally {
+            constructor() {
+                this.radius = 20;
+                this.x = canvas.width / 2 - 60;
+                this.y = canvas.height - 90;
+                this.shootCooldown = 25;
+            }
+            update() {
+                const targetX = player.x - 58 + Math.sin(frameCount * 0.08) * 10;
+                const targetY = player.y + 18 + Math.cos(frameCount * 0.08) * 8;
+                this.x += (targetX - this.x) * 0.14;
+                this.y += (targetY - this.y) * 0.14;
+
+                this.shootCooldown--;
+                if (this.shootCooldown <= 0) {
+                    bullets.push({ x: this.x, y: this.y - this.radius, vx: 0, vy: -15, r: 4.5, color: '#ff9800', dmg: 12 });
+                    this.shootCooldown = player.v4Active ? 10 : 20;
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.shadowColor = '#ff9800';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.clip();
+                drawCharacter2D(ctx, 'ally', this.radius);
+                ctx.restore();
+                ctx.strokeStyle = '#ff9800';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // --- Comedy Joke Meteor (อุกกาบาตอีโมจิตลก เติมพลัง V4!) ---
+        const jokeEmojis = ['😂', '🤣', '🤪', '🤡', '😎', '🔥'];
+        class JokeMeteor {
+            constructor() {
+                this.radius = 22;
+                this.x = Math.random() * (canvas.width - 60) + 30;
+                this.y = -40;
+                this.speedY = Math.random() * 2 + 2.5;
+                this.speedX = (Math.random() - 0.5) * 1.5;
+                this.emoji = jokeEmojis[Math.floor(Math.random() * jokeEmojis.length)];
+                this.rot = 0;
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                this.rot += 0.06;
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rot);
+                ctx.shadowColor = '#ffeb3b';
+                ctx.shadowBlur = 18;
+                ctx.font = '34px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, 0, 0);
+                ctx.restore();
+            }
+        }
+
+        function updateV4Bar() {
+            const pct = player.v4Active ? Math.floor((player.v4Timer / 420) * 100) : Math.min(100, Math.floor(player.comedyPower));
+            v4Bar.style.width = pct + '%';
+        }
+
+        // --- Minion Enemy Class ---
+        const minionTypes = [
+            { key: 'enemy1', color: '#8bc34a', hp: 40, speed: 2.3 },
+            { key: 'enemy2', color: '#c084fc', hp: 50, speed: 2.6 },
+            { key: 'enemy3', color: '#00e5ff', hp: 60, speed: 2.1 },
+            { key: 'enemy4', color: '#cddc39', hp: 45, speed: 2.9 }
+        ];
+
+        class Enemy {
+            constructor() {
+                this.type = minionTypes[Math.floor(Math.random() * minionTypes.length)];
+                this.radius = 24;
+                this.x = Math.random() * (canvas.width - this.radius * 2) + this.radius;
+                this.y = -this.radius * 2;
+                this.hp = this.type.hp;
+                this.speedY = this.type.speed;
+                this.speedX = (Math.random() - 0.5) * 2.5;
+                this.shootTimer = Math.floor(Math.random() * 80) + 40;
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                if (this.x < this.radius || this.x > canvas.width - this.radius) this.speedX *= -1;
+
+                this.shootTimer--;
+                if (this.shootTimer <= 0) {
+                    enemyBullets.push({ x: this.x, y: this.y + this.radius, vx: 0, vy: 5.2, r: 5.5, color: this.type.color });
+                    this.shootTimer = Math.floor(Math.random() * 100) + 70;
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.shadowColor = this.type.color;
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.clip();
+                drawCharacter2D(ctx, this.type.key, this.radius);
+                ctx.restore();
+
+                ctx.strokeStyle = this.type.color;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // --- Boss Class (Free Flying + Dash Ram Attack + 3 Phases!) ---
+        class Boss {
+            constructor(isFinal) {
+                this.isFinal = isFinal;
+                this.key = isFinal ? 'bossFinal' : 'bossMid';
+                this.name = isFinal ? '🔥 FINAL BOSS: ชายผมโรบล็อคแขนแดง' : '⚡ BOSS 2: ชายแสงที่หน้าอก';
+                this.radius = isFinal ? 64 : 54;
+                this.x = canvas.width / 2;
+                this.y = -this.radius * 2;
+                this.maxHp = isFinal ? 3600 : 1200;
+                this.hp = this.maxHp;
+                this.bossStage = 1; // For Final Boss 3 phases
+
+                this.state = 'enter'; // 'enter', 'roam', 'telegraph', 'dash', 'recover'
+                this.stateTimer = 0;
+                this.targetX = canvas.width / 2;
+                this.targetY = 140;
+                this.vx = 0;
+                this.vy = 0;
+                this.dashTargetX = 0;
+                this.dashTargetY = 0;
+                this.attackTimer = 50;
+                this.phase = 0;
+
+                bossHud.classList.remove('hidden');
+                bossNameText.textContent = this.name;
+                updateBossHp();
+            }
+
+            pickRoamTarget() {
+                const margin = this.radius + 30;
+                this.targetX = margin + Math.random() * Math.max(50, canvas.width - margin * 2);
+                this.targetY = margin + 40 + Math.random() * Math.max(50, canvas.height * 0.42);
+            }
+
+            update() {
+                // Final Boss Phase Transitions (3 Phases!)
+                if (this.isFinal) {
+                    const hpRatio = this.hp / this.maxHp;
+                    if (this.bossStage === 1 && hpRatio <= 0.66) {
+                        this.bossStage = 2;
+                        this.key = 'bossFinal2';
+                        this.name = '🪺 FINAL BOSS [เฟส 2]: ร่างรังนกบนหัว!';
+                        bossNameText.textContent = this.name;
+                        showWarning('PHASE 2: ร่างรังนกบนหัวตื่นขึ้นแล้ว!');
+                        addScreenShake(20);
+                        createShockwave(this.x, this.y, '#ff9800', 220, 8);
+                        createExplosion(this.x, this.y, '#ff9800', 50, 1.5);
+                        playSound('boom');
+                    } else if (this.bossStage === 2 && hpRatio <= 0.33) {
+                        this.bossStage = 3;
+                        this.key = 'bossFinal3';
+                        this.name = '❄️ FINAL BOSS [เฟส 3]: ร่างออร่าฟ้าสุดตึง!';
+                        bossNameText.textContent = this.name;
+                        showWarning('PHASE 3: ปลดปล่อยพลังออร่าฟ้า!');
+                        addScreenShake(26);
+                        createShockwave(this.x, this.y, '#00e5ff', 280, 10);
+                        createExplosion(this.x, this.y, '#00e5ff', 70, 1.8);
+                        playSound('boom');
+                    }
+                }
+
+                if (this.state === 'enter') {
+                    this.y += 3;
+                    if (this.y >= 130) {
+                        this.state = 'roam';
+                        this.stateTimer = 220;
+                        this.pickRoamTarget();
+                        addScreenShake(8);
+                        createShockwave(this.x, this.y, this.isFinal ? '#ff1744' : '#00e5ff', 140, 6);
+                    }
+                    return;
+                }
+
+                if (this.state === 'roam') {
+                    const dx = this.targetX - this.x;
+                    const dy = this.targetY - this.y;
+                    const dist = Math.hypot(dx, dy);
+                    const speed = this.isFinal ? (this.bossStage === 3 ? 6.5 : (this.bossStage === 2 ? 5.6 : 4.8)) : 3.4;
+
+                    if (dist < 25) {
+                        this.pickRoamTarget();
+                    } else {
+                        this.x += (dx / dist) * speed;
+                        this.y += (dy / dist) * speed;
+                    }
+
+                    // Shooting patterns while flying around
+                    this.attackTimer--;
+                    if (this.attackTimer <= 0) {
+                        this.phase = (this.phase + 1) % 3;
+                        if (!this.isFinal) {
+                            if (this.phase === 0) {
+                                for (let i = -2; i <= 2; i++) {
+                                    enemyBullets.push({ x: this.x, y: this.y + 20, vx: i * 1.9, vy: 6.2, r: 7, color: '#ffffff' });
+                                }
+                            } else {
+                                const angle = Math.atan2(player.y - this.y, player.x - this.x);
+                                for (let i = -1; i <= 1; i++) {
+                                    enemyBullets.push({ x: this.x, y: this.y + 15, vx: Math.cos(angle + i * 0.2) * 7, vy: Math.sin(angle + i * 0.2) * 7, r: 7.5, color: '#00e5ff' });
+                                }
+                            }
+                            this.attackTimer = 46;
+                        } else {
+                            if (this.bossStage === 1) {
+                                if (this.phase === 0) {
+                                    for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+                                        enemyBullets.push({ x: this.x, y: this.y, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, r: 7, color: '#ff1744' });
+                                    }
+                                } else {
+                                    const angle = Math.atan2(player.y - this.y, player.x - this.x);
+                                    for (let i = -2; i <= 2; i++) {
+                                        enemyBullets.push({ x: this.x, y: this.y + 20, vx: Math.cos(angle + i * 0.16) * 7.8, vy: Math.sin(angle + i * 0.16) * 7.8, r: 8, color: '#ff5252' });
+                                    }
+                                }
+                                this.attackTimer = 42;
+                            } else if (this.bossStage === 2) {
+                                for (let i = -3; i <= 3; i++) {
+                                    enemyBullets.push({ x: this.x + i * 28, y: this.y + 10, vx: Math.sin(frameCount * 0.1 + i) * 2, vy: 7.2, r: 7.5, color: '#ff9800' });
+                                }
+                                this.attackTimer = 34;
+                            } else {
+                                // Phase 3: Blue Aura Bullet Hell
+                                const offset = frameCount * 0.05;
+                                for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+                                    enemyBullets.push({ x: this.x, y: this.y, vx: Math.cos(a + offset) * 6.2, vy: Math.sin(a + offset) * 6.2, r: 7.5, color: '#00e5ff' });
+                                }
+                                this.attackTimer = 28;
+                            }
+                        }
+                    }
+
+                    // Trigger Dash Attack!
+                    this.stateTimer--;
+                    if (this.stateTimer <= 0) {
+                        this.state = 'telegraph';
+                        this.stateTimer = this.bossStage === 3 ? 28 : 42;
+                        this.dashTargetX = player.x;
+                        this.dashTargetY = player.y;
+                    }
+                } else if (this.state === 'telegraph') {
+                    if (frameCount % 2 === 0) {
+                        const a = Math.random() * Math.PI * 2;
+                        particles.push({
+                            x: this.x + Math.cos(a) * (this.radius + 30),
+                            y: this.y + Math.sin(a) * (this.radius + 30),
+                            vx: -Math.cos(a) * 4,
+                            vy: -Math.sin(a) * 4,
+                            r: 4,
+                            color: this.isFinal ? '#ff1744' : '#ffea00',
+                            life: 0.6,
+                            decay: 0.05
+                        });
+                    }
+                    this.stateTimer--;
+                    if (this.stateTimer <= 0) {
+                        this.state = 'dash';
+                        this.stateTimer = this.isFinal ? (this.bossStage === 3 ? 22 : 28) : 34;
+                        const angle = Math.atan2(this.dashTargetY - this.y, this.dashTargetX - this.x);
+                        const dashSpeed = this.isFinal ? (this.bossStage === 3 ? 26 : (this.bossStage === 2 ? 23 : 20)) : 15;
+                        this.vx = Math.cos(angle) * dashSpeed;
+                        this.vy = Math.sin(angle) * dashSpeed;
+                        playSound('dash');
+                        addScreenShake(8);
+                        const swColor = this.isFinal ? (this.bossStage === 3 ? '#00e5ff' : (this.bossStage === 2 ? '#ff9800' : '#ff1744')) : '#ffea00';
+                        createShockwave(this.x, this.y, swColor, 120, 5);
+                    }
+                } else if (this.state === 'dash') {
+                    const trailColor = this.isFinal ? (this.bossStage === 3 ? '#00e5ff' : (this.bossStage === 2 ? '#ff9800' : '#ff1744')) : '#00e5ff';
+                    afterimages.push({
+                        x: this.x, y: this.y, r: this.radius,
+                        color: trailColor,
+                        alpha: 0.65
+                    });
+
+                    this.x += this.vx;
+                    this.y += this.vy;
+
+                    const m = this.radius + 10;
+                    if (this.x < m || this.x > canvas.width - m || this.y < m || this.y > canvas.height - m) {
+                        this.x = Math.max(m, Math.min(canvas.width - m, this.x));
+                        this.y = Math.max(m, Math.min(canvas.height - m, this.y));
+                        addScreenShake(12);
+                        createShockwave(this.x, this.y, this.isFinal ? '#ff1744' : '#ffffff', 120, 5);
+                        createExplosion(this.x, this.y, this.isFinal ? '#ff5252' : '#00e5ff', 20, 1.3);
+                        this.state = 'recover';
+                        this.stateTimer = 45;
+                        return;
+                    }
+
+                    this.stateTimer--;
+                    if (this.stateTimer <= 0) {
+                        this.state = 'recover';
+                        this.stateTimer = 40;
+                    }
+                } else if (this.state === 'recover') {
+                    this.stateTimer--;
+                    if (this.stateTimer <= 0) {
+                        this.state = 'roam';
+                        this.stateTimer = this.isFinal ? 170 : 210;
+                        this.pickRoamTarget();
+                    }
+                }
+            }
+
+            draw() {
+                if (this.state === 'telegraph') {
+                    ctx.save();
+                    ctx.strokeStyle = this.isFinal ? 'rgba(255, 23, 68, 0.85)' : 'rgba(255, 234, 0, 0.85)';
+                    ctx.lineWidth = 4 + Math.sin(frameCount * 0.8) * 2;
+                    ctx.setLineDash([14, 10]);
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.dashTargetX, this.dashTargetY);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                const mainColor = this.isFinal ? (this.bossStage === 3 ? '#00e5ff' : (this.bossStage === 2 ? '#ff9800' : '#ff1744')) : '#00e5ff';
+                const auraColor = this.isFinal ? (this.bossStage === 3 ? 'rgba(0, 229, 255, 0.55)' : (this.bossStage === 2 ? 'rgba(255, 152, 0, 0.55)' : 'rgba(255, 23, 68, 0.5)')) : 'rgba(0, 229, 255, 0.45)';
+                ctx.shadowColor = mainColor;
+                ctx.shadowBlur = this.state === 'dash' ? 40 : 24;
+                ctx.fillStyle = auraColor;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius + 14 + Math.sin(frameCount * 0.18) * 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.clip();
+                drawCharacter2D(ctx, this.key, this.radius);
+                ctx.restore();
+
+                ctx.strokeStyle = this.state === 'dash' ? '#ffffff' : mainColor;
+                ctx.lineWidth = this.state === 'dash' ? 6 : 4;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        function showWarning(text) {
+            warningText.textContent = text;
+            warningBanner.classList.remove('hidden');
+            setTimeout(() => warningBanner.classList.add('hidden'), 2600);
+        }
+
+        function updateBossHp() {
+            if (!boss) return;
+            const pct = Math.max(0, Math.floor((boss.hp / boss.maxHp) * 100));
+            bossHpBar.style.width = pct + '%';
+            bossHpText.textContent = pct + '%';
+        }
+
+        function updatePlayerHp() {
+            const pct = Math.max(0, Math.floor((player.hp / player.maxHp) * 100));
+            playerHpBar.style.width = pct + '%';
+        }
+
+        // --- Main Game Loop ---
+        function gameLoop() {
+            if (!gameRunning) return;
+            frameCount++;
+
+            ctx.save();
+            if (shakeIntensity > 0.2) {
+                const sx = (Math.random() - 0.5) * shakeIntensity;
+                const sy = (Math.random() - 0.5) * shakeIntensity;
+                ctx.translate(sx, sy);
+                shakeIntensity *= 0.88;
+            } else {
+                shakeIntensity = 0;
+            }
+
+            ctx.fillStyle = 'rgba(3, 3, 12, 0.35)';
+            ctx.fillRect(-20, -20, canvas.width + 40, canvas.height + 40);
+
+            for (let s of stars) {
+                s.y += s.speed;
+                if (s.y > canvas.height) {
+                    s.y = 0;
+                    s.x = Math.random() * canvas.width;
+                }
+                ctx.globalAlpha = s.alpha;
+                ctx.fillStyle = s.color;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            for (let i = afterimages.length - 1; i >= 0; i--) {
+                const a = afterimages[i];
+                ctx.globalAlpha = a.alpha;
+                ctx.fillStyle = a.color;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+                ctx.fill();
+                a.alpha -= 0.06;
+                a.r *= 0.96;
+                if (a.alpha <= 0) afterimages.splice(i, 1);
+            }
+            ctx.globalAlpha = 1;
+
+            player.update();
+            player.draw();
+
+            if (ally) {
+                ally.update();
+                ally.draw();
+            }
+
+            if (frameCount % 210 === 0) {
+                jokeMeteors.push(new JokeMeteor());
+            }
+
+            for (let i = jokeMeteors.length - 1; i >= 0; i--) {
+                const m = jokeMeteors[i];
+                m.update();
+                m.draw();
+                if (Math.hypot(m.x - player.x, m.y - player.y) < m.radius + player.radius) {
+                    playSound('dash');
+                    createExplosion(m.x, m.y, '#ffeb3b', 18, 1.1);
+                    createShockwave(m.x, m.y, '#ffeb3b', 75, 4);
+                    player.shieldTimer = Math.max(player.shieldTimer, 90);
+                    player.comedyPower = Math.min(100, player.comedyPower + 35);
+                    if (player.comedyPower >= 100 && !player.v4Active) {
+                        player.activateV4();
+                    }
+                    updateV4Bar();
+                    jokeMeteors.splice(i, 1);
+                } else if (m.y > canvas.height + 50) {
+                    jokeMeteors.splice(i, 1);
+                }
+            }
+            if (player.v4Active) updateV4Bar();
+
+            if (wave === 1) {
+                if (frameCount % 55 === 0 && enemies.length < 6) {
+                    enemies.push(new Enemy());
+                }
+                if (minionsDefeated >= 12) {
+                    wave = 2;
+                    waveText.textContent = '2 (BOSS)';
+                    enemies = [];
+                    showWarning('WARNING: ชายแสงที่หน้าอก มาแล้ว!');
+                    setTimeout(() => { if (gameRunning && wave === 2) boss = new Boss(false); }, 1500);
+                }
+            }
+
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.x += b.vx;
+                b.y += b.vy;
+
+                ctx.save();
+                ctx.shadowColor = b.color;
+                ctx.shadowBlur = b.isLaser ? 22 : 10;
+                ctx.fillStyle = b.isLaser ? '#ffeb3b' : '#ffffff';
+                ctx.beginPath();
+                if (b.isLaser) {
+                    ctx.roundRect(b.x - 5, b.y - 24, 10, 48, 5);
+                } else {
+                    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                ctx.restore();
+
+                let hit = false;
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const e = enemies[j];
+                    if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius + b.r) {
+                        e.hp -= b.dmg;
+                        hit = true;
+                        playSound('hit');
+                        createExplosion(b.x, b.y, e.type.color, 6);
+                        if (e.hp <= 0) {
+                            score += 100;
+                            minionsDefeated++;
+                            scoreText.textContent = score;
+                            playSound('boom');
+                            createExplosion(e.x, e.y, e.type.color, 22, 1.2);
+                            createShockwave(e.x, e.y, e.type.color, 70, 4);
+                            addScreenShake(4);
+                            enemies.splice(j, 1);
+                        }
+                        break;
+                    }
+                }
+                if (!hit && boss && Math.hypot(b.x - boss.x, b.y - boss.y) < boss.radius + b.r) {
+                    boss.hp -= b.dmg;
+                    hit = true;
+                    playSound('hit');
+                    createExplosion(b.x, b.y, '#ffeb3b', 4);
+                    updateBossHp();
+                    if (boss.hp <= 0) {
+                        playSound('boom');
+                        addScreenShake(22);
+                        createExplosion(boss.x, boss.y, '#ff1744', 65, 1.8);
+                        createShockwave(boss.x, boss.y, '#ffffff', 220, 8);
+                        score += boss.isFinal ? 5000 : 2000;
+                        scoreText.textContent = score;
+                        bossHud.classList.add('hidden');
+                        if (!boss.isFinal) {
+                            boss = null;
+                            wave = 3;
+                            waveText.textContent = '3 (FINAL BOSS)';
+                            showWarning('DANGER: FINAL BOSS โรบล็อคแขนแดง!');
+                            setTimeout(() => { if (gameRunning) boss = new Boss(true); }, 2000);
+                        } else {
+                            boss = null;
+                            ctx.restore();
+                            endGame(true);
+                            return;
+                        }
+                    }
+                }
+                if (hit || b.y < -20) bullets.splice(i, 1);
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                e.update();
+                e.draw();
+                if (Math.hypot(e.x - player.x, e.y - player.y) < e.radius + player.radius - 5) {
+                    player.takeDamage(15);
+                    createExplosion(e.x, e.y, '#ff1744', 18);
+                    enemies.splice(i, 1);
+                    if (!gameRunning) { ctx.restore(); return; }
+                } else if (e.y > canvas.height + 50) {
+                    enemies.splice(i, 1);
+                }
+            }
+
+            if (boss) {
+                boss.update();
+                boss.draw();
+                if (Math.hypot(boss.x - player.x, boss.y - player.y) < boss.radius + player.radius - 8) {
+                    player.takeDamage(boss.state === 'dash' ? 22 : 12);
+                    if (!gameRunning) { ctx.restore(); return; }
+                }
+            }
+
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                const eb = enemyBullets[i];
+                eb.x += eb.vx;
+                eb.y += eb.vy;
+
+                ctx.save();
+                ctx.shadowColor = eb.color;
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = eb.color;
+                ctx.beginPath();
+                ctx.arc(eb.x, eb.y, eb.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                if (Math.hypot(eb.x - player.x, eb.y - player.y) < player.radius + eb.r - 4) {
+                    player.takeDamage(10);
+                    playSound('hit');
+                    createExplosion(eb.x, eb.y, '#ff2a6d', 10);
+                    enemyBullets.splice(i, 1);
+                    if (!gameRunning) { ctx.restore(); return; }
+                } else if (eb.y > canvas.height + 40 || eb.y < -40 || eb.x < -40 || eb.x > canvas.width + 40) {
+                    enemyBullets.splice(i, 1);
+                }
+            }
+
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                ctx.save();
+                ctx.globalAlpha = sw.alpha;
+                ctx.strokeStyle = sw.color;
+                ctx.lineWidth = sw.lineWidth;
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                sw.r += (sw.maxRadius - sw.r) * 0.14 + 2;
+                sw.alpha -= 0.04;
+                if (sw.alpha <= 0) shockwaves.splice(i, 1);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= p.decay;
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            ctx.globalAlpha = 1;
+            ctx.restore();
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            initSound();
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            bossHud.classList.add('hidden');
+
+            score = 0;
+            wave = 1;
+            minionsDefeated = 0;
+            frameCount = 0;
+            shakeIntensity = 0;
+            scoreText.textContent = '0';
+            waveText.textContent = '1';
+
+            player = new Player();
+            ally = new Ally();
+            updatePlayerHp();
+            updateV4Bar();
+            bullets = [];
+            enemyBullets = [];
+            enemies = [];
+            jokeMeteors = [];
+            boss = null;
+            particles = [];
+            shockwaves = [];
+            afterimages = [];
+
+            gameRunning = true;
+            gameLoop();
+        }
+
+        function endGame(victory) {
+            gameRunning = false;
+            cancelAnimationFrame(animationId);
+            hud.classList.add('hidden');
+            bossHud.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+            finalScoreText.textContent = score;
+
+            if (victory) {
+                endTitle.textContent = '🎉 VICTORY! ชนะแล้ว!';
+                endTitle.className = 'text-3xl font-extrabold text-emerald-400';
+                endMessage.textContent = 'คุณปราบบอสใหญ่ผมโรบล็อคแขนแดงและกอบกู้กาแล็กซีไว้ได้สำเร็จ!';
+            } else {
+                endTitle.textContent = '💀 GAME OVER';
+                endTitle.className = 'text-3xl font-extrabold text-red-500';
+                endMessage.textContent = 'คุณถูกบอสพุ่งชนทำลาย... ลองหลบเส้นสีแดงแล้วสู้อีกครั้ง!';
+            }
+        }
+
+        // --- Controls ---
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        canvas.addEventListener('mousedown', e => { pointerActive = true; pointerX = e.clientX; pointerY = e.clientY; });
+        window.addEventListener('mousemove', e => { if (pointerActive) { pointerX = e.clientX; pointerY = e.clientY; } });
+        window.addEventListener('mouseup', () => pointerActive = false);
+
+        canvas.addEventListener('touchstart', e => {
+            if (e.touches.length > 0) {
+                pointerActive = true;
+                pointerX = e.touches[0].clientX;
+                pointerY = e.touches[0].clientY;
+            }
+        }, { passive: false });
+        canvas.addEventListener('touchmove', e => {
+            if (e.touches.length > 0) {
+                e.preventDefault();
+                pointerX = e.touches[0].clientX;
+                pointerY = e.touches[0].clientY;
+            }
+        }, { passive: false });
+        window.addEventListener('touchend', () => pointerActive = false);
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
